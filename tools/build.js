@@ -634,7 +634,7 @@ ${reducedMotion}`;
   // ---------------- toolbox (right) ----------------
   const rows = [
     ['01', 'LANGUAGES', [['Lua', ic('siLua')], ['C#', { text: 'C#', hex: '68217A' }], ['JavaScript', ic('siJavascript')], ['HTML', ic('siHtml5')]]],
-    ['02', 'CAD & 3D PRINTING', [['Tinkercad', ic('siTinkercad')], ['Blender', ic('siBlender')], ['Ender-3 V3 SE', { path: 'M8 1.5h8v4H8zM5 5.5h14v5.5H5zM9 11h6l-2.2 4h-1.6zM3.5 18.5h17v1.8h-17zM5.5 21.4h13v1.8h-13z', hex: T.accent.slice(1) }]]],
+    ['02', 'CAD', [['AutoCAD', ic('siAutocad')], ['Fusion', { text: 'F', hex: 'F37021' }], ['Tinkercad', ic('siTinkercad')], ['Blender', ic('siBlender')]]],
     ['03', 'ELECTRONICS', [['Arduino', ic('siArduino')], ['Raspberry Pi', ic('siRaspberrypi')], ['ESP32', ic('siEspressif')]]],
   ];
   const RX = 584;
@@ -647,19 +647,19 @@ ${reducedMotion}`;
     let x = RX;
     const cy = RY + 32;
     chips.forEach(([name, icon]) => {
-      const w = 52 + layout(SG5, name, 19).width + 18;
+      const w = 46 + layout(SG5, name, 17).width + 15;
       const fg = lum(icon.hex) > 0.45 ? '#111111' : '#ffffff';
-      t += `<rect x="${r1(x)}" y="${cy}" width="${r1(w)}" height="50" rx="12" fill="${T.panel}" stroke="${T.panelStroke}"/>`;
-      t += `<rect x="${r1(x + 9)}" y="${cy + 9}" width="32" height="32" rx="8" fill="#${icon.hex}" stroke="rgba(255,255,255,0.14)"/>`;
-      if (icon.path) t += `<path transform="translate(${r1(x + 15)} ${cy + 15}) scale(0.833)" d="${icon.path}" fill="${fg}"/>`;
-      else t += text(JM7, icon.text, x + 25, cy + 30, 14, { fill: fg, anchor: 'middle' }).svg;
-      t += text(SG5, name, x + 52, cy + 32, 19, { fill: T.ink }).svg;
-      x += w + 12;
+      t += `<rect x="${r1(x)}" y="${cy}" width="${r1(w)}" height="46" rx="11" fill="${T.panel}" stroke="${T.panelStroke}"/>`;
+      t += `<rect x="${r1(x + 8)}" y="${cy + 8}" width="30" height="30" rx="7.5" fill="#${icon.hex}" stroke="rgba(255,255,255,0.14)"/>`;
+      if (icon.path) t += `<path transform="translate(${r1(x + 14)} ${cy + 14}) scale(0.75)" d="${icon.path}" fill="${fg}"/>`;
+      else t += text(JM7, icon.text, x + 23, cy + 28, 14, { fill: fg, anchor: 'middle' }).svg;
+      t += text(SG5, name, x + 46, cy + 29.5, 17, { fill: T.ink }).svg;
+      x += w + 10;
     });
-    if (x - 12 > 1150) console.warn('toolbox row too wide', label, x - 12);
+    if (x - 10 > 1150) console.warn('toolbox row too wide', label, x - 10);
   });
 
-  let s = svgOpen(W, H, 'Workshop', 'A blueprint drawing of a Creality Ender-3 V3 SE 3D printer printing a calibration cube, next to a toolbox: Lua, C#, JavaScript, HTML; Tinkercad, Blender, Ender-3 V3 SE; Arduino, Raspberry Pi, ESP32.');
+  let s = svgOpen(W, H, 'Workshop', 'A blueprint drawing of a Creality Ender-3 V3 SE 3D printer printing a calibration cube, next to a toolbox: Lua, C#, JavaScript, HTML; AutoCAD, Fusion, Tinkercad, Blender; Arduino, Raspberry Pi, ESP32.');
   s += `<defs>${baseDefs(T)}
 <pattern id="printlayers" width="8" height="3" patternUnits="userSpaceOnUse" y="${bedY % 3}"><rect width="8" height="3" fill="${T.accent}"/><rect y="2.3" width="8" height="0.7" fill="rgba(0,0,0,0.22)"/></pattern>
 <mask id="cubemask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect class="creveal" x="${cubeX - 4}" y="${bedY - cubeW}" width="${cubeW + 8}" height="${cubeW}" fill="#fff"/></mask>
