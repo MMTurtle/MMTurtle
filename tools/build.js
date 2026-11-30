@@ -253,11 +253,28 @@ function header(T) {
 
   // ---- name, printed layer by layer ----
   const NX = 70, NB = 206, NS = 100;
-  const name = text(SG7, 'MITHIL MALI', NX, NB, NS, { fill: 'url(#layers)', ls: 1, raw: true });
+  const name = text(SG7, 'MITHIL MALI', NX, NB, NS, { fill: T.ink, ls: 1, raw: true });
   const bb = SG7.getPath('MITHIL MALI', NX, NB, NS).getBoundingBox();
   const top = Math.floor(bb.y1) - 1, bot = Math.ceil(bb.y2) + 1, nh = bot - top;
   const nx0 = r1(name.x0), nx1 = r1(name.x0 + name.width);
-  const LAYERS = 22, PRINT = 3.2, P0 = 0.45;
+  const LAYERS = 16, PER = 0.2, PRINT = LAYERS * PER, P0 = 0.45;
+  const bh = nh / LAYERS;
+  const nameD = name.svg.match(/ d="([^"]+)"/)[1];
+  // each layer is a thick line, clipped to the letters, drawn left/right in turn under the nozzle
+  let layerLines = '';
+  const passes = [];
+  for (let k = 0; k < LAYERS; k++) {
+    const yc = r2(bot - (k + 0.5) * bh), dir = k % 2 ? -1 : 1;
+    const xa = dir > 0 ? nx0 - 4 : nx1 + 4, xb = dir > 0 ? nx1 + 4 : nx0 - 4;
+    layerLines += `<path class="nl" style="animation-delay:${r2(P0 + k * PER)}s" pathLength="1" d="M${xa} ${yc}H${xb}" stroke="${T.ink}" stroke-width="${r2(bh - 0.9)}" fill="none"/>`;
+    passes.push({ t0: P0 + k * PER, t1: P0 + k * PER + PER * 0.9, xa, xb, y: r2(bot - (k + 1) * bh) });
+  }
+  const ND = P0 + PRINT + 0.6;
+  const pc = (t) => r2((t / ND) * 100);
+  let nkf = `0%{opacity:0;transform:translate(${passes[0].xa}px,${passes[0].y}px)}${pc(P0 - 0.15)}%{opacity:1;transform:translate(${passes[0].xa}px,${passes[0].y}px)}`;
+  passes.forEach((q) => (nkf += `${pc(q.t0)}%{opacity:1;transform:translate(${q.xa}px,${q.y}px)}${pc(q.t1)}%{opacity:1;transform:translate(${q.xb}px,${q.y}px)}`));
+  const lastP = passes[passes.length - 1];
+  nkf += `${pc(lastP.t1 + 0.1)}%{opacity:1;transform:translate(${lastP.xb}px,${lastP.y}px)}100%{opacity:0;transform:translate(${lastP.xb}px,${r2(lastP.y - 40)}px)}`;
 
   // dimension line over the name
   const dimY = 104;
@@ -322,14 +339,10 @@ function header(T) {
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .fadeA{animation:fade .5s ease .55s both}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-.reveal{transform-box:fill-box;transform-origin:50% 100%;animation:print ${PRINT}s steps(${LAYERS},end) ${P0}s both}
-@keyframes print{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-.rise{animation:rise ${PRINT}s steps(${LAYERS},end) ${P0}s both}
-@keyframes rise{from{transform:translateY(0)}to{transform:translateY(-${nh}px)}}
-.hot{opacity:0;animation:hot ${PRINT + P0 + 0.25}s linear both}
-@keyframes hot{0%,12%{opacity:1}93%{opacity:1}100%{opacity:0}}
-.sweep{animation:sweep .36s ease-in-out infinite alternate}
-@keyframes sweep{from{transform:translateX(0)}to{transform:translateX(${r1(nx1 - nx0)}px)}}
+.nl{stroke-dasharray:1;stroke-dashoffset:0;animation:nl ${r2(PER * 0.9)}s linear both}
+@keyframes nl{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.noz{opacity:0;animation:noz ${r2(ND)}s linear both}
+@keyframes noz{${nkf}}
 .up{animation:up .7s cubic-bezier(.2,.7,.2,1) ${P0 + PRINT + 0.15}s both}
 .up2{animation:up .7s cubic-bezier(.2,.7,.2,1) ${P0 + PRINT + 0.4}s both}
 @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -340,18 +353,15 @@ ${reducedMotion}`;
 
   s += svgOpen(W, H, 'Mithil Mali: maker, CAD and 3D printing, mechatronics, software', 'An engineering-drawing style banner. The name Mithil Mali is 3D printed layer by layer, next to two meshing gears and a drawing title block.');
   s += `<defs>${baseDefs(T)}
-<pattern id="layers" width="12" height="4" patternUnits="userSpaceOnUse" y="${NB % 4}"><rect width="12" height="4" fill="${T.ink}"/><rect y="3" width="12" height="1" fill="${T.layerLine}"/></pattern>
-<mask id="printmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect class="reveal" x="${nx0 - 12}" y="${top}" width="${r1(nx1 - nx0 + 24)}" height="${nh}" fill="#fff"/></mask>
+<clipPath id="nameclip"><path d="${nameD}"/></clipPath>
 </defs><style>${css}</style>`;
   s += sheet(T, W, H);
   s += `<rect x="${IX}" y="${IY}" width="${IW}" height="${IH}" fill="none" stroke="${T.line}" stroke-opacity=".6" stroke-width="1.25"/>`;
   s += zones;
   s += g1.svg + g2.svg + leader;
   s += dim;
-  s += `<g mask="url(#printmask)">${name.svg}</g>`;
-  // hot layer + nozzle
-  s += `<g class="hot"><g class="rise"><rect x="${nx0}" y="${bot - 2}" width="${r1(nx1 - nx0)}" height="2.4" fill="${T.accent}"/>` +
-    `<g transform="translate(${nx0} ${bot - 1})"><g class="sweep">${nozzle}</g></g></g></g>`;
+  s += `<g clip-path="url(#nameclip)">${layerLines}</g>`;
+  s += `<g class="noz">${nozzle}</g>`;
   s += `<g class="up">${sub}</g><g class="up2">${tag.svg}</g>`;
   s += tb;
   s += '</svg>';
@@ -554,82 +564,144 @@ ${reducedMotion}`;
 // ======================================================================
 function workshop(T) {
   beginGlyphs();
-  const W = 1200, H = 500;
-  const CYC = 10, PR = 65, LAYERS = 18, PASSES = 26;
+  const W = 1200, H = 540;
   const lum = (hex) => {
     const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   };
   const ic = (k) => ({ path: si[k].path, hex: si[k].hex });
 
-  // ---------------- printer (front view) ----------------
-  const box = (x, y, w, h, o = {}) =>
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.rx ?? 2}" fill="${o.fill ?? T.gearFill}" stroke="${o.stroke ?? T.line}" stroke-width="${o.sw ?? 1.5}"/>`;
+  // ---------------- Ender-3 V3 SE, front view, drawn in millimetres ----------------
+  // Approximate machine size 349 x 364 x 490 mm (W x D x H), build volume 220 x 220 x 250 mm.
+  const S = 0.56, CX = 282, FLOOR = 458;
+  const X = (mm) => r1(CX + mm * S);
+  const Y = (mm) => r1(FLOOR - mm * S);
+  const R = (x0, y0, x1, y1, o = {}) =>
+    `<rect x="${X(x0)}" y="${Y(y1)}" width="${r1((x1 - x0) * S)}" height="${r1((y1 - y0) * S)}" rx="${o.rx ?? 1.5}" fill="${o.fill ?? T.gearFill}" stroke="${o.stroke ?? T.line}" stroke-width="${o.sw ?? 1.4}"/>`;
+  // relative to the nozzle tip (for parts that move)
+  const rx = (mm) => r1(mm * S), ry = (mm) => r1(-mm * S);
+  const Rr = (x0, y0, x1, y1, o = {}) =>
+    `<rect x="${rx(x0)}" y="${ry(y1)}" width="${r1((x1 - x0) * S)}" height="${r1((y1 - y0) * S)}" rx="${o.rx ?? 1.5}" fill="${o.fill ?? T.bg0}" stroke="${o.stroke ?? T.line}" stroke-width="${o.sw ?? 1.4}"/>`;
+  const poly = (pts, fill) => `<path d="M${pts.map(([x, y]) => `${rx(x)} ${ry(y)}`).join('L')}Z" fill="${fill}"/>`;
+
   let p = '';
   p += text(JM7, 'PRINTER  ·  ENDER-3 V3 SE', 56, 58, 13, { fill: T.accentText, ls: 2 }).svg;
-  // spool on top
-  p += box(366, 72, 12, 34, { rx: 1 });
-  p += `<circle cx="372" cy="70" r="30" fill="${T.bg0}" stroke="${T.line}" stroke-width="1.5"/>`;
-  p += [24, 20, 16, 12].map((r) => `<circle cx="372" cy="70" r="${r}" fill="none" stroke="${T.accent}" stroke-opacity=".55" stroke-width="1"/>`).join('');
-  p += `<circle cx="372" cy="70" r="7" fill="${T.bg0}" stroke="${T.line}" stroke-width="1.3"/>`;
-  // frame
-  p += box(92, 104, 18, 268) + box(430, 104, 18, 268) + box(92, 104, 356, 16);
-  p += `<path d="M101 124V364M439 124V364M100 112H440" stroke="${T.lineFaint}"/>`;
-  // dual Z lead screws + motors
-  p += `<path d="M121 124V352M419 124V352" stroke="${T.lineSoft}" stroke-width="2.4" stroke-dasharray="1.5 2.5"/>`;
-  p += box(111, 352, 20, 20, { rx: 1 }) + box(409, 352, 20, 20, { rx: 1 });
-  // base, feet, screen
-  p += box(70, 372, 400, 38, { rx: 4 });
-  p += box(82, 410, 18, 6, { rx: 1 }) + box(440, 410, 18, 6, { rx: 1 });
-  p += box(388, 379, 66, 25, { rx: 3 });
-  p += `<rect x="393" y="383" width="34" height="17" rx="1.5" fill="${T.lineFaint}"/>`;
-  p += `<circle cx="442" cy="391.5" r="6" fill="none" stroke="${T.line}" stroke-width="1.3"/>`;
-  // bed
-  p += box(232, 342, 76, 30, { rx: 1 });
-  p += box(150, 330, 240, 12, { rx: 2 });
 
-  // printed calibration cube (front face), revealed layer by layer
-  const cubeX = 243, cubeW = 54, bedY = 330;
-  const xMark = text(SG7, 'X', cubeX + cubeW / 2, bedY - 16, 30, { fill: 'rgba(255,255,255,0.38)', anchor: 'middle' });
-  p += `<g class="pcube" mask="url(#cubemask)"><rect x="${cubeX}" y="${bedY - cubeW}" width="${cubeW}" height="${cubeW}" fill="url(#printlayers)"/>${xMark.svg}</g>`;
+  // spool on its holder on top of the frame
+  const SPY = 578;
+  p += R(-6, 470, 6, SPY, { rx: 1 });
+  p += `<circle cx="${X(0)}" cy="${Y(SPY)}" r="${r1(98 * S)}" fill="${T.bg0}" stroke="${T.line}" stroke-width="1.4"/>`;
+  p += `<circle cx="${X(0)}" cy="${Y(SPY)}" r="${r1(92 * S)}" fill="none" stroke="${T.lineSoft}"/>`;
+  p += [86, 78, 70, 62, 54, 46].map((r) => `<circle cx="${X(0)}" cy="${Y(SPY)}" r="${r1(r * S)}" fill="none" stroke="${T.accent}" stroke-opacity=".5"/>`).join('');
+  p += `<circle cx="${X(0)}" cy="${Y(SPY)}" r="${r1(28 * S)}" fill="${T.bg0}" stroke="${T.line}" stroke-width="1.3"/>`;
+  p += `<circle cx="${X(0)}" cy="${Y(SPY)}" r="${r1(8 * S)}" fill="none" stroke="${T.line}" stroke-width="1.3"/>`;
 
-  // gantry + print head (head drawn with the nozzle tip at 0,0)
-  const head =
-    `<path d="M0 -86C0 -104 16 -110 26 -124" fill="none" stroke="${T.accent}" stroke-width="2"/>` +
-    box(-20, -86, 40, 24, { rx: 3, fill: T.bg0 }) +
-    `<circle cx="8" cy="-74" r="6" fill="none" stroke="${T.line}" stroke-width="1.2"/>` +
-    box(-26, -62, 52, 50, { rx: 4, fill: T.bg0 }) +
-    `<circle cx="0" cy="-37" r="15" fill="none" stroke="${T.line}" stroke-width="1.3"/>` +
-    `<path d="M0 -37L0 -50M0 -37L11.3 -30.5M0 -37L-11.3 -30.5" stroke="${T.lineSoft}" stroke-width="1.5"/>` +
-    `<circle cx="0" cy="-37" r="3" fill="${T.line}"/>` +
-    `<path d="M-7 -12H7L3 -3H-3Z" fill="${T.brass}"/><rect x="-1.5" y="-3.2" width="3" height="3.2" fill="${T.brass}"/>` +
-    `<circle cx="0" cy="0" r="3.4" fill="${T.accent}" opacity=".5"/>`;
-  p += `<g class="zrise">${box(110, bedY - 70, 320, 16)}<path d="M114 ${bedY - 62}H426" stroke="${T.lineFaint}"/>` +
-    `<g transform="translate(${cubeX} ${bedY})"><g class="hx">${head}</g></g></g>`;
+  // Z towers, top beam, dual Z motors and lead screws
+  p += R(-170, 66, -146, 470) + R(146, 66, 170, 470) + R(-170, 450, 170, 470);
+  p += `<path d="M${X(-158)} ${Y(76)}V${Y(446)}M${X(158)} ${Y(76)}V${Y(446)}M${X(-142)} ${Y(460)}H${X(142)}" stroke="${T.lineFaint}"/>`;
+  p += `<path d="M${X(-125)} ${Y(108)}V${Y(440)}M${X(125)} ${Y(108)}V${Y(440)}" stroke="${T.lineSoft}" stroke-width="2.6" stroke-dasharray="1.2 2.2"/>`;
+  p += R(-133, 440, -117, 450, { rx: 1 }) + R(117, 440, 133, 450, { rx: 1 });
+  p += R(-146, 66, -104, 108, { rx: 2 }) + R(104, 66, 146, 108, { rx: 2 });
 
-  // dimensions + specs
-  p += hDim(T, 150, 390, 436, '220 mm', { ext: [346, 444], size: 12.5, ls: 1 });
-  const vx = 496, vTop = 132, vBot = bedY, vm = (vTop + vBot) / 2;
-  const vlab = text(JM5, '250 mm', 0, 0, 12.5, { fill: T.inkDim, anchor: 'middle', ls: 1 });
-  p += `<path d="M394 ${vBot}H${vx + 8}M454 ${vTop}H${vx + 8}" stroke="${T.lineSoft}"/>`;
-  p += `<path d="M${vx} ${r1(vm - vlab.width / 2 - 10)}V${vTop + 1}M${vx} ${r1(vm + vlab.width / 2 + 10)}V${vBot - 1}" stroke="${T.line}" stroke-width="1.2"/>`;
-  p += arrowHead(vx, vTop, 'u', T.line) + arrowHead(vx, vBot, 'd', T.line);
-  p += `<g transform="translate(${vx + 4.5} ${r1(vm)}) rotate(-90)">${vlab.svg}</g>`;
-  p += text(JM5, '250 mm/s  ·  auto bed leveling  ·  direct drive', 56, 470, 12.5, { fill: T.inkDim, ls: 0.4 }).svg;
+  // build volume
+  p += `<rect x="${X(-110)}" y="${Y(352)}" width="${r1(220 * S)}" height="${r1(250 * S)}" fill="none" stroke="${T.lineSoft}" stroke-dasharray="5 4"/>`;
 
-  // animation: print 18 layers, lift + park, remove the part, repeat
-  let hx = '';
-  for (let i = 0; i <= PASSES; i++) hx += `${r2((PR * i) / PASSES)}%{transform:translateX(${i % 2 ? cubeW : 0}px);animation-timing-function:ease-in-out}`;
-  const css = `
-.creveal{transform-box:fill-box;transform-origin:50% 100%;animation:cr ${CYC}s linear infinite}
-@keyframes cr{0%{transform:scaleY(0);animation-timing-function:steps(${LAYERS},end)}${PR}%,100%{transform:scaleY(1)}}
-.pcube{animation:pc ${CYC}s linear infinite}
-@keyframes pc{0%,92%{opacity:1}96%,100%{opacity:0}}
-.zrise{transform:translateY(-74px);animation:zr ${CYC}s linear infinite}
-@keyframes zr{0%{transform:translateY(0);animation-timing-function:steps(${LAYERS},end)}${PR}%{transform:translateY(-${cubeW}px);animation-timing-function:ease-out}70%,96%{transform:translateY(-74px);animation-timing-function:ease-in-out}100%{transform:translateY(0)}}
-.hx{transform:translateX(-100px);animation:hx ${CYC}s linear infinite}
-@keyframes hx{${hx}70%,96%{transform:translateX(-100px);animation-timing-function:ease-in-out}100%{transform:translateX(0)}}
+  // base, feet, knob screen
+  p += R(-160, 0, -140, 6, { rx: 1 }) + R(140, 0, 160, 6, { rx: 1 });
+  p += R(-170, 6, 170, 66, { rx: 4 });
+  p += `<path d="M${X(-160)} ${Y(22)}H${X(96)}" stroke="${T.lineFaint}"/>`;
+  p += R(112, 12, 182, 60, { rx: 3, fill: T.bg0 });
+  p += R(118, 20, 160, 52, { rx: 1.5, fill: T.lineFaint, stroke: T.lineSoft, sw: 1 });
+  p += `<circle cx="${X(171)}" cy="${Y(36)}" r="${r1(6 * S)}" fill="none" stroke="${T.line}" stroke-width="1.3"/>`;
+
+  // Y axis: dual linear shafts, carriage, heated bed + steel sheet
+  for (const sx of [-60, 60]) {
+    p += R(sx - 9, 66, sx + 9, 80, { rx: 1 });
+    p += `<circle cx="${X(sx)}" cy="${Y(74)}" r="${r1(4 * S)}" fill="${T.bg0}" stroke="${T.line}" stroke-width="1.2"/>`;
+  }
+  p += R(-105, 82, 105, 88, { rx: 1 });
+  p += R(-117.5, 90, 117.5, 99, { rx: 1.5 });
+  p += R(-117.5, 99, 117.5, 102, { rx: 1, fill: T.lineFaint, sw: 1 });
+  const BED = 102;
+
+  // ---- the print: a vase, layer by layer ----
+  const N = 30, VH = 90, LH = VH / N;
+  const hw = (t) => 16 + 14 * Math.sin(Math.PI * t) + (t > 0.92 ? 3 : 0);
+  const CYC = 12, P0 = 4, P1 = 70;
+  const slot = (P1 - P0) / N;
+  const layers = [];
+  for (let k = 0; k < N; k++) {
+    const w = hw((k + 0.5) / N), dir = k % 2 ? -1 : 1;
+    const ps = P0 + k * slot, pe = ps + slot * 0.92;
+    layers.push({ k, w, dir, ps, pe, x0: -dir * w, x1: dir * w });
+  }
+  let vase = '', css = '';
+  for (const L of layers) {
+    css += `.L${L.k}{transform-box:fill-box;transform-origin:${L.dir > 0 ? '0%' : '100%'} 50%;animation:L${L.k} ${CYC}s linear infinite}` +
+      `@keyframes L${L.k}{0%,${r2(L.ps)}%{transform:scaleX(0)}${r2(L.pe)}%,100%{transform:scaleX(1)}}`;
+    vase += `<rect class="L${L.k}" x="${X(-L.w)}" y="${r2(FLOOR - (BED + (L.k + 1) * LH) * S)}" width="${r1(2 * L.w * S)}" height="${r2(LH * S + 0.15)}" fill="${T.accent}"${L.k % 2 ? ' fill-opacity=".8"' : ''}/>`;
+  }
+  p += `<g class="vase">${vase}</g>`;
+
+  // ---- moving parts: gantry (Z) and print head (X) ----
+  const PARK = { x: -78, z: 150 };
+  let gantry = '';
+  gantry += Rr(-146, 42, 146, 62, { fill: T.gearFill });
+  gantry += `<path d="M${rx(-142)} ${ry(52)}H${rx(142)}" stroke="${T.lineFaint}"/>`;
+  gantry += Rr(-178, 28, -138, 76, { rx: 3, fill: T.gearFill }) + Rr(138, 28, 178, 76, { rx: 3, fill: T.gearFill });
+  gantry += `<circle cx="${rx(158)}" cy="${ry(52)}" r="${r1(5 * S)}" fill="none" stroke="${T.line}" stroke-width="1.2"/>`;
+  gantry += Rr(-138, 62, -98, 102, { rx: 2, fill: T.gearFill });
+  gantry += Rr(-133, 46, -117, 58, { rx: 1, fill: T.gearFill }) + Rr(117, 46, 133, 58, { rx: 1, fill: T.gearFill });
+  let head = '';
+  head += `<path d="M0 ${ry(100)}V${ry(122)}" stroke="${T.accent}" stroke-width="1.8"/>`;
+  head += Rr(-3, 92, 3, 100, { rx: 0.5 });
+  head += Rr(-24, 64, 24, 92, { rx: 3 });
+  head += `<circle cx="${rx(10)}" cy="${ry(78)}" r="${r1(6 * S)}" fill="none" stroke="${T.line}" stroke-width="1.1"/>`;
+  head += Rr(-30, 16, 30, 64, { rx: 4 });
+  head += `<circle cx="0" cy="${ry(40)}" r="${r1(17 * S)}" fill="none" stroke="${T.line}" stroke-width="1.2"/>`;
+  head += `<path d="M0 ${ry(40)}V${ry(52)}M0 ${ry(40)}L${rx(10.4)} ${ry(34)}M0 ${ry(40)}L${rx(-10.4)} ${ry(34)}" stroke="${T.lineSoft}" stroke-width="1.4"/>`;
+  head += poly([[-30, 16], [30, 16], [18, 7], [-18, 7]], T.lineFaint);
+  head += `<path d="M${rx(-30)} ${ry(16)}L${rx(-18)} ${ry(7)}H${rx(18)}L${rx(30)} ${ry(16)}" fill="none" stroke="${T.line}" stroke-width="1.2"/>`;
+  head += poly([[-6, 7], [6, 7], [2, 1.5], [-2, 1.5]], T.brass) + Rr(-1, 0, 1, 1.5, { rx: 0, fill: T.brass, stroke: 'none' });
+  // CR Touch probe on the side of the head
+  head += Rr(-44, 26, -32, 46, { rx: 1.5 }) + Rr(-39.5, 19, -36.5, 26, { rx: 0.5, fill: T.line, stroke: 'none' });
+  head += `<circle class="glow" r="3.4" fill="${T.accent}" opacity=".55"/>`;
+
+  // keyframes for X (head) and Z (gantry): travel to the first layer, print, park
+  const px = (mm) => r1(mm * S), pz = (mm) => r1(-mm * S);
+  let kx = `0%{transform:translateX(${px(PARK.x)}px);animation-timing-function:ease-in-out}`;
+  let kz = `0%{transform:translateY(${pz(PARK.z)}px);animation-timing-function:ease-in-out}`;
+  for (const L of layers) {
+    const z = pz((L.k + 1) * LH);
+    kx += `${r2(L.ps)}%{transform:translateX(${px(L.x0)}px);animation-timing-function:linear}${r2(L.pe)}%{transform:translateX(${px(L.x1)}px);animation-timing-function:ease-in-out}`;
+    kz += `${r2(L.ps)}%{transform:translateY(${z}px);animation-timing-function:linear}${r2(L.pe)}%{transform:translateY(${z}px);animation-timing-function:ease-in-out}`;
+  }
+  kx += `${P1 + 5}%,100%{transform:translateX(${px(PARK.x)}px)}`;
+  kz += `${P1 + 5}%,100%{transform:translateY(${pz(PARK.z)}px)}`;
+  css += `
+.hx{transform:translateX(${px(PARK.x)}px);animation:hx ${CYC}s infinite}@keyframes hx{${kx}}
+.hz{transform:translateY(${pz(PARK.z)}px);animation:hz ${CYC}s infinite}@keyframes hz{${kz}}
+.vase{animation:vf ${CYC}s linear infinite}@keyframes vf{0%,92%{opacity:1}96%,100%{opacity:0}}
+.glow{opacity:0;animation:gl ${CYC}s linear infinite}@keyframes gl{0%,${P0 - 0.5}%{opacity:0}${P0}%,${P1}%{opacity:.6}${P1 + 0.5}%,100%{opacity:0}}
 ${reducedMotion}`;
+  p += `<g transform="translate(${X(0)} ${Y(BED)})"><g class="hz">${gantry}<g class="hx">${head}</g></g></g>`;
+
+  // ---- callouts ----
+  const call = (pt, elbow, end, lines, anchor) => {
+    let c = `<path d="M${pt[0]} ${pt[1]}L${elbow[0]} ${elbow[1]}H${end}" fill="none" stroke="${T.lineSoft}"/>` +
+      `<circle cx="${pt[0]}" cy="${pt[1]}" r="2.6" fill="${T.accent}"/>`;
+    lines.forEach((ln, i) => {
+      const tx = anchor === 'end' ? end - 6 : end + 6;
+      c += text(JM5, ln, tx, elbow[1] + 4.5 + (i - (lines.length - 1) / 2) * 16, 12.5, { fill: T.inkDim, anchor, ls: 0.4 }).svg;
+    });
+    return c;
+  };
+  const sa = (210 * Math.PI) / 180, sr = 98 * S;
+  p += call([r1(X(0) + sr * Math.cos(sa)), r1(Y(SPY) - sr * Math.sin(sa))], [190, 166], 172, ['SPOOL ON TOP'], 'end');
+  p += call([X(-125), Y(395)], [X(-125) - 12, Y(395)], 172, ['DUAL Z', 'LEAD SCREWS'], 'end');
+  p += call([X(110), Y(352)], [X(110) + 40, Y(352) - 22], 404, ['BUILD VOLUME', '220×220×250 mm'], 'start');
+  p += call([X(182), Y(36)], [X(182) + 10, Y(36)], 404, ['3.2" KNOB SCREEN'], 'start');
+  p += text(JM5, '250 mm/s  ·  CR Touch auto leveling  ·  Sprite direct drive', 56, 502, 12.5, { fill: T.inkDim, ls: 0.3 }).svg;
 
   // ---------------- toolbox (right) ----------------
   const rows = [
@@ -637,15 +709,15 @@ ${reducedMotion}`;
     ['02', 'CAD', [['AutoCAD', ic('siAutocad')], ['Fusion', { text: 'F', hex: 'F37021' }], ['Tinkercad', ic('siTinkercad')], ['Blender', ic('siBlender')]]],
     ['03', 'ELECTRONICS', [['Arduino', ic('siArduino')], ['Raspberry Pi', ic('siRaspberrypi')], ['ESP32', ic('siEspressif')]]],
   ];
-  const RX = 584;
-  let t = text(JM7, 'TOOLBOX', RX, 58, 13, { fill: T.accentText, ls: 2 }).svg;
+  const TX = 584;
+  let t = text(JM7, 'TOOLBOX', TX, 58, 13, { fill: T.accentText, ls: 2 }).svg;
   rows.forEach(([idx, label, chips], ri) => {
-    const RY = 84 + ri * 128;
-    t += text(JM7, idx, RX, RY + 18, 13, { fill: T.accentText, ls: 1 }).svg;
-    t += text(JM7, label, RX + 34, RY + 18, 14, { fill: T.ink, ls: 2 }).svg;
-    if (ri < rows.length - 1) t += `<path d="M${RX} ${RY + 106}H1144" stroke="${T.lineFaint}" stroke-dasharray="3 6"/>`;
-    let x = RX;
-    const cy = RY + 32;
+    const RY = 96 + ri * 136;
+    t += text(JM7, idx, TX, RY + 18, 13, { fill: T.accentText, ls: 1 }).svg;
+    t += text(JM7, label, TX + 34, RY + 18, 14, { fill: T.ink, ls: 2 }).svg;
+    if (ri < rows.length - 1) t += `<path d="M${TX} ${RY + 112}H1144" stroke="${T.lineFaint}" stroke-dasharray="3 6"/>`;
+    let x = TX;
+    const cy = RY + 34;
     chips.forEach(([name, icon]) => {
       const w = 46 + layout(SG5, name, 17).width + 15;
       const fg = lum(icon.hex) > 0.45 ? '#111111' : '#ffffff';
@@ -659,14 +731,11 @@ ${reducedMotion}`;
     if (x - 10 > 1150) console.warn('toolbox row too wide', label, x - 10);
   });
 
-  let s = svgOpen(W, H, 'Workshop', 'A blueprint drawing of a Creality Ender-3 V3 SE 3D printer printing a calibration cube, next to a toolbox: Lua, C#, JavaScript, HTML; AutoCAD, Fusion, Tinkercad, Blender; Arduino, Raspberry Pi, ESP32.');
-  s += `<defs>${baseDefs(T)}
-<pattern id="printlayers" width="8" height="3" patternUnits="userSpaceOnUse" y="${bedY % 3}"><rect width="8" height="3" fill="${T.accent}"/><rect y="2.3" width="8" height="0.7" fill="rgba(0,0,0,0.22)"/></pattern>
-<mask id="cubemask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect class="creveal" x="${cubeX - 4}" y="${bedY - cubeW}" width="${cubeW + 8}" height="${cubeW}" fill="#fff"/></mask>
-</defs><style>${css}</style>`;
+  let s = svgOpen(W, H, 'Workshop', 'A blueprint drawing of a Creality Ender-3 V3 SE 3D printer printing a vase layer by layer, next to a toolbox: Lua, C#, JavaScript, HTML; AutoCAD, Fusion, Tinkercad, Blender; Arduino, Raspberry Pi, ESP32.');
+  s += `<defs>${baseDefs(T)}</defs><style>${css}</style>`;
   s += sheet(T, W, H);
   s += cropMarks(T, 20, 20, W - 40, H - 40);
-  s += `<path d="M544 44V456" stroke="${T.lineFaint}" stroke-dasharray="3 6"/>`;
+  s += `<path d="M544 44V${H - 44}" stroke="${T.lineFaint}" stroke-dasharray="3 6"/>`;
   s += p + t;
   s += '</svg>';
   return s.replace('</defs>', glyphDefs() + '</defs>');
