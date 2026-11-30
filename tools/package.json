@@ -1,0 +1,14 @@
+{
+  "name": "profile-graphics",
+  "private": true,
+  "description": "Generates the SVG graphics in ../assets for the profile README.",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fontsource/space-grotesk": "5.3.0",
+    "opentype.js": "2.0.0",
+    "simple-icons": "16.39.0"
+  }
+}
